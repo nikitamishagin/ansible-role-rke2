@@ -1,10 +1,10 @@
 ---
-- name: Run pre-drain rolling-restart hook for {{ rke2_node_name }}
+- name: Run pre-drain rolling-restart hook
   ansible.builtin.include_tasks: "{{ rke2_rolling_restart_pre_tasks_file }}"
   run_once: true
   when: rke2_rolling_restart_pre_tasks_file | length > 0
 
-- name: Cordon and Drain the node {{ rke2_node_name }}
+- name: Cordon and Drain the node
   ansible.builtin.shell: |
     set -o pipefail
     {{ rke2_data_path }}/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml \
@@ -22,14 +22,14 @@
   delegate_to: "{{ active_server | default(groups[rke2_servers_group_name].0) }}"
   when: rke2_drain_node_during_upgrade or rke2_reboot_node_after_upgrade
 
-- name: Restart RKE2 service on {{ rke2_node_name }}
+- name: Restart RKE2 service
   ansible.builtin.service:
     name: "{{ rke2_service_name }}"
     state: restarted
   notify: "Service (re)started"
   when: not rke2_reboot_node_after_upgrade
 
-- name: Reboot and wait for the return of node {{ rke2_node_name }}
+- name: Reboot the node and wait for it to come back
   ansible.builtin.reboot:
     reboot_timeout: "{{ rke2_reboot_timeout }}"
     msg: "Rebooting to complete RKE2 upgrade to {{ rke2_version }} (ansible-role-rke2)"
@@ -51,7 +51,7 @@
   delay: 15
   delegate_to: "{{ active_server | default(groups[rke2_servers_group_name].0) }}"
 
-- name: Uncordon the node {{ rke2_node_name }}
+- name: Uncordon the node
   ansible.builtin.shell: |
     set -o pipefail
     {{ rke2_data_path }}/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml \
@@ -90,7 +90,7 @@
   run_once: true
   when: rke2_wait_for_all_pods_to_be_healthy
 
-- name: Run post-upgrade rolling-restart hook for {{ rke2_node_name }}
+- name: Run post-upgrade rolling-restart hook
   ansible.builtin.include_tasks: "{{ rke2_rolling_restart_post_tasks_file }}"
   run_once: true
   when: rke2_rolling_restart_post_tasks_file | length > 0
