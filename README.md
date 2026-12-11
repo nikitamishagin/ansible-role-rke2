@@ -21,24 +21,18 @@ You can use all three modes in an air-gapped environment with local artifacts.
 
 ### Upgrades and restarts
 
-<<<<<<< HEAD
-To upgrade RKE2, change the `rke2_version` variable and run the playbook again. The role restarts the RKE2 service on the nodes one by one. It continues to the next node only after all nodes are `Ready`.
+To upgrade RKE2, change the `rke2_version` variable and run the playbook again. The role restarts the RKE2 service on the server nodes one by one. Then it restarts the agent nodes in batches of `rke2_agents_upgrade_batch_size` (default: `1`, one by one). It continues to the next node or batch only after all nodes are `Ready`.
 
-To reboot each node during an upgrade, set `rke2_reboot_node_after_upgrade: true`. The role then does these steps for one node at a time:
+> **Warning:** When `rke2_agents_upgrade_batch_size` is greater than `1`, the role drains several agent nodes at the same time. Make sure that the cluster has enough capacity and that PodDisruptionBudgets allow it. Otherwise the drain retries until it times out.
+
+To reboot each node during an upgrade, set `rke2_reboot_node_after_upgrade: true`. The role then does these steps for one server node or one agent batch at a time:
 
 1. It cordons and drains the node, also when `rke2_drain_node_during_upgrade` is `false`.
 2. It reboots the node.
 3. It waits for the node to come back. `rke2_reboot_timeout` sets the maximum time (default: `600` seconds).
 4. It waits until all nodes are `Ready`.
 
-> **Note:** A change of a configuration file also restarts RKE2 on the nodes one by one. This restart does not drain the nodes, and it does not run the rolling restart task files.
-=======
-> It is possible to upgrade RKE2 by changing `rke2_version` variable and re-running the playbook with this role. During the upgrade process the RKE2 service on the nodes will be restarted: servers one by one, agents in batches of `rke2_agents_upgrade_batch_size` (default `1`, i.e. one by one). The Ansible Role will check if the node on which the service was restarted is in Ready state and only then proceed with restarting service on another Kubernetes node.
->
-> Rolling restarts triggered by configuration changes follow the same approach: server nodes are restarted one by one first, then agent nodes in batches of `rke2_agents_upgrade_batch_size`.
->
-> Optionally, set `rke2_reboot_node_after_upgrade: true` to reboot each node (instead of only restarting the RKE2 service) after it has been upgraded, still servers one by one and agents in batches of `rke2_agents_upgrade_batch_size` (default `1`). When the batch size is greater than 1, several nodes are drained at once, so ensure cluster capacity and PodDisruptionBudgets allow it, otherwise drains retry until timeout. The node is cordoned and drained first (implied automatically, regardless of `rke2_drain_node_during_upgrade`), then rebooted, and the role waits for it to come back and for all nodes to be `Ready` before proceeding to the next one (or batch). Use `rke2_reboot_timeout` (default `600` seconds) to bound how long to wait for a node to return.
->>>>>>> de66a21 (feat: Add batch processing for agent node upgrades and config-change restarts)
+> **Note:** A change of a configuration file also restarts RKE2: first on the server nodes one by one, then on the agent nodes in batches of `rke2_agents_upgrade_batch_size`. This restart does not drain the nodes, and it does not run the rolling restart task files.
 
 ## Requirements for Ansible Controller
 
@@ -453,7 +447,7 @@ rke2_wait_for_all_pods_to_be_healthy_args: --for=condition=Ready -A --all pod --
 
 # (Optional) Task file to run BEFORE a node is drained
 rke2_rolling_restart_pre_tasks_file: ""
-# (Optional) Task file to run AFTER an node is uncordoned
+# (Optional) Task file to run AFTER a node is uncordoned
 rke2_rolling_restart_post_tasks_file: ""
 
 # Enable debug mode (rke2-service)
@@ -619,7 +613,7 @@ This playbook deploys an HA control plane and multiple agents. kube-vip manages 
 
 ### Upgrade with task files
 
-This playbook upgrades a cluster and runs your task files for each node. The role runs the pre-restart file before it drains the node. It runs the post-restart file after it uncordons the node. For example, wait until Longhorn or PostgreSQL rebuilds its replicas. Ansible finds the task files relative to the playbook directory.
+This playbook upgrades a cluster and runs your task files for each node. The role runs the pre-restart file before it drains the node. It runs the post-restart file after it uncordons the node. In an agent batch, the role runs the task files on all nodes of the batch at the same time. For example, wait until Longhorn or PostgreSQL rebuilds its replicas. Ansible finds the task files relative to the playbook directory.
 
 ```yaml
 - name: Upgrade RKE2

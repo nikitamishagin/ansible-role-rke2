@@ -1,7 +1,6 @@
 ---
 - name: Run pre-drain rolling-restart hook
   ansible.builtin.include_tasks: "{{ rke2_rolling_restart_pre_tasks_file }}"
-  run_once: true
   when: rke2_rolling_restart_pre_tasks_file | length > 0
 
 - name: Cordon and Drain the node
@@ -92,5 +91,4 @@
 
 - name: Run post-upgrade rolling-restart hook
   ansible.builtin.include_tasks: "{{ rke2_rolling_restart_post_tasks_file }}"
-  run_once: true
   when: rke2_rolling_restart_post_tasks_file | length > 0
